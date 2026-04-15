@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>⚡ REFLEX AIM TRAINER | Pro Accuracy Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(ellipse at 20% 30%, #0B0E17, #03050A);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Inter', 'Monaco', monospace;
+            padding: 20px;
+        }
+
+        /* Game Container - Glassmorphism Dark */
+        .game-container {
+            background: rgba(12, 16, 24, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 56px;
+            padding: 24px 28px 32px;
+            box-shadow: 0 30px 45px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(80, 200, 220, 0.35);
+            transition: all 0.2s;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 32px;
+            box-shadow: 0 0 0 2px #1E2A2F, 0 20px 35px -8px black;
+            cursor: crosshair;
+            background: #0A0D16;
+        }
+
+        /* Score Panel + UI */
+        .stats-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-top: 20px;
+            padding: 12px 24px;
+            background: #080B12CC;
+            backdrop-filter: blur(12px);
+            border-radius: 80px;
+            border: 1px solid #2A3B40;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .score-box, .accuracy-box, .level-box, .timer-box {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            background: #01010133;
+            padding: 4px 14px;
+            border-radius: 50px;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #8DAEB2;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-left: 10px;
+            color: #C0FFF0;
+            text-shadow: 0 0 6px #00ffe0;
+        }
+
+        .restart-btn, .next-level-btn {
+            background: #1C2C2F;
+            border: none;
+            color: #E0F7F0;
+            font-weight: bold;
+            padding: 8px 28px;
+            border-radius: 60px;
+            font-family: monospace;
+            font-size: 1rem;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-left: 10px;
+        }
+
+        .restart-btn:hover, .next-level-btn:hover {
+            background: #2E4A4F;
+            transform: scale(0.96);
+            box-shadow: 0 0 12px #4affdd;
+            color: white;
+        }
+
+        .level-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .message-area {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 0.8rem;
+            color: #9BB5B0;
+            background: #00000055;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+            padding: 5px 22px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+        }
+
+        .message-area i {
+            font-style: normal;
+            background: #1F3E44;
+            padding: 2px 14px;
+            border-radius: 40px;
+            margin: 0 4px;
+        }
+
+        @media (max-width: 780px) {
+            .game-container { padding: 16px 18px 22px; }
+            .stat-value { font-size: 1.3rem; }
+            .restart-btn { padding: 5px 18px; font-size: 0.8rem; }
+            .stats-panel { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <canvas id="aimCanvas" width="900" height="550" style="width:100%; height:auto; max-width:900px; aspect-ratio:900/550"></canvas>
+        
+        <div class="stats-panel">
+            <div class="score-box">
+                <span class="stat-label">🎯 SCORE</span>
+                <span class="stat-value" id="scoreValue">0</span>
+            </div>
+            <div class="accuracy-box">
+                <span class="stat-label">⚡ ACCURACY</span>
+                <span class="stat-value" id="accuracyValue">0%</span>
+            </div>
+            <div class="level-box">
+                <span class="stat-label">🔰 LEVEL</span>
+                <span class="stat-value" id="levelValue">1</span>
+            </div>
+            <div class="timer-box">
+                <span class="stat-label">⏱️ TIME</span>
+                <span class="stat-value" id="timerValue">0.0</span>
+            </div>
+            <div class="level-controls">
+                <button class="restart-btn" id="resetGameBtn">⟳ RESTART</button>
+                <button class="next-level-btn" id="nextLevelBtn">⚡ NEXT LVL</button>
+            </div>
+        </div>
+        <div class="message-area">
+            💡 <i>CLICK</i> on glowing targets as fast as you can &nbsp;|&nbsp; 🎯 Each level = faster + smaller targets &nbsp;|&nbsp; 🔥 60s challenge
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- PRO AIM TRAINER (targets appear randomly, score, animations, levels, restart, transitions) ----------
+        const canvas = document.getElementById('aimCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width = 900, height = 550;
+        canvas.width = width;
+        canvas.height = height;
+        
+        // ---------- GAME STATE ----------
+        let gameActive = true;
+        let score = 0;
+        let totalClicks = 0;
+        let hits = 0;
+        let currentLevel = 1;
+        let timeLeft = 60.0;     // 60 seconds per round
+        let gameTimerInterval = null;
+        
+        // Target settings (dynamic based on level)
+        let targetRadius = 28;
+        let targetSpawnDelay = 850;    // ms
+        let maxTargetsOnScreen = 1;
+        let targets = [];
+        let lastSpawnTimestamp = 0;
+        
+        // animation / particles
+        let particles = [];
+        let transitionAlpha = 0;   // for level up flash
+        
+        // UI elements
+        const scoreSpan = document.getElementById('scoreValue');
+        const accuracySpan = document.getElementById('accuracyValue');
+        const levelSpan = document.getElementById('levelValue');
+        const timerSpan = document.getElementById('timerValue');
+        
+        // helper: update UI
+        function updateUI() {
+            scoreSpan.innerText = score;
+            let accuracy = totalClicks === 0 ? 0 : Math.floor((hits / totalClicks) * 100);
+            accuracySpan.innerText = `${accuracy}%`;
+            levelSpan.innerText = currentLevel;
+            timerSpan.innerText = timeLeft.toFixed(1);
+        }
+        
+        // level configuration (progressive difficulty)
+        function applyLevelSettings() {
+            // level 1: easy, level 10: insane
+            let lvl = Math.min(currentLevel, 25);
+            targetRadius = Math.max(12, 32 - Math.floor(lvl * 1.4));
+            targetSpawnDelay = Math.max(280, 850 - (lvl * 32));
+            maxTargetsOnScreen = Math.min(4, 1 + Math.floor(lvl / 5));
+            // ensure not overpopulated
+            if(maxTargetsOnScreen < 1) maxTargetsOnScreen = 1;
+        }
+        
+        // reset game fully (keep level? restart to level 1)
+        function fullRestart() {
+            // stop old timer
+            if(gameTimerInterval) clearInterval(gameTimerInterval);
+            // reset globals
+            gameActive = true;
+            score = 0;
+            totalClicks = 0;
+            hits = 0;
+            currentLevel = 1;
+            timeLeft = 60.0;
+            targets = [];
+            particles = [];
+            transitionAlpha = 0;
+            applyLevelSettings();
+            updateUI();
+            // spawn initial target
+            lastSpawnTimestamp = performance.now();
+            spawnRandomTarget();
+            startGameTimer();
+        }
+        
+        // next level (progression with smooth transition)
+        function nextLevel() {
+            if(!gameActive) {
+                // if game over, restart instead? we can force restart
+                fullRestart();
+                return;
+            }
+            // increase level, reset timer but keep score streak
+            currentLevel++;
+            applyLevelSettings();
+            // remove all existing targets (clean)
+            targets = [];
+            // add fresh target
+            spawnRandomTarget();
+            // reset timer to full (extra challenge)
+            timeLeft = 60.0;
+            updateUI();
+            // visual flash effect
+            transitionAlpha = 0.9;
+            // reset last spawn to avoid spam
+            lastSpawnTimestamp = performance.now();
+            // if timer not active, restart timer
+            if(gameTimerInterval) clearInterval(gameTimerInterval);
+            startGameTimer();
+            gameActive = true;
+        }
+        
+        // timer countdown
+        function startGameTimer() {
+            if(gameTimerInterval) clearInterval(gameTimerInterval);
+            gameTimerInterval = setInterval(() => {
+                if(!gameActive) return;
+                if(timeLeft <= 0.05) {
+                    timeLeft = 0;
+                    updateUI();
+                    gameActive = false;
+                    clearInterval(gameTimerInterval);
+                    gameTimerInterval = null;
+                } else {
+                    timeLeft = Math.max(0, timeLeft - 0.1);
+                    updateUI();
+                    if(timeLeft <= 0) {
+                        gameActive = false;
+                        clearInterval(gameTimerInterval);
+                        gameTimerInterval = null;
+                    }
+                }
+            }, 100);
+        }
+        
+        // spawn random target (avoid overlapping edges)
+        function spawnRandomTarget() {
+            if(!gameActive) return;
+            if(targets.length >= maxTargetsOnScreen + 1) return;
+            const margin = targetRadius + 5;
+            const x = Math.random() * (width - margin * 2) + margin;
+            const y = Math.random() * (height - margin * 2) + margin;
+            // lifespan for auto-despawn? optional but aim trainer better to let them stay
+            targets.push({
+                x: x, y: y, radius: targetRadius,
+                createdAt: performance.now(),
+                pulse: 0
+            });
+        }
+        
+        // spawn manager (interval)
+        let spawnInterval = null;
+        function startSpawnLoop() {
+            if(spawnInterval) clearInterval(spawnInterval);
+            spawnInterval = setInterval(() => {
+                if(!gameActive) return;
+                if(targets.length < maxTargetsOnScreen) {
+                    spawnRandomTarget();
+                }
+            }, targetSpawnDelay);
+        }
+        
+        function updateSpawnLoop() {
+            if(spawnInterval) clearInterval(spawnInterval);
+            startSpawnLoop();
+        }
+        
+        // hit detection & scoring + cool animations
+        function handleCanvasClick(e) {
+            if(!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clickX, clickY;
+            if(e.touches) {
+                clickX = (e.touches[0].clientX - rect.left) * scaleX;
+                clickY = (e.touches[0].clientY - rect.top) * scaleY;
+                e.preventDefault();
+            } else {
+                clickX = (e.clientX - rect.left) * scaleX;
+                clickY = (e.clientY - rect.top) * scaleY;
+            }
+            
+            totalClicks++;
+            let hitOccurred = false;
+            // iterate targets (backwards for removal)
+            for(let i=0; i<targets.length; i++) {
+                const t = targets[i];
+                const dx = clickX - t.x;
+                const dy = clickY - t.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if(dist <= t.radius) {
+                    // HIT!
+                    hits++;
+                    score++;
+                    updateUI();
+                    hitOccurred = true;
+                    // add explosive particles at target position
+                    createHitParticles(t.x, t.y, t.radius);
+                    // remove target
+                    targets.splice(i,1);
+                    break;
+                }
+            }
+            if(!hitOccurred) {
+                // miss effect: grey ripple
+                createMissEffect(clickX, clickY);
+            }
+            updateUI();
+            // after hit, maybe spawn new target to keep pressure
+            if(hitOccurred && gameActive && targets.length < maxTargetsOnScreen) {
+                spawnRandomTarget();
+            }
+        }
+        
+        // particles for hit (glow)
+        function createHitParticles(x, y, rad) {
+            const count = Math.min(18, 8 + Math.floor(rad/3));
+            for(let i=0;i<count;i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3 + 1.5;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
+                particles.push({
+                    x: x, y: y, vx: vx, vy: vy, life: 0.95, size: Math.random() * 5 + 2,
+                    color: `hsl(${Math.random() * 30 + 40}, 85%, 65%)`, type: 'hit'
+                });
+            }
+            // extra flash
+        }
+        
+        function createMissEffect(x, y) {
+            for(let i=0;i<8;i++) {
+                particles.push({
+                    x: x, y: y, vx: (Math.random() - 0.5)*2, vy: (Math.random() - 0.5)*2 - 1,
+                    life: 0.6, size: Math.random() * 4 + 1.5,
+                    color: `#aabbcc88`, type: 'miss'
+                });
+            }
+        }
+        
+        function updateParticles() {
+            for(let i=0;i<particles.length;i++) {
+                particles[i].x += particles[i].vx;
+                particles[i].y += particles[i].vy;
+                particles[i].life -= 0.025;
+                particles[i].vy += 0.08;
+                if(particles[i].life <= 0 || particles[i].y > height+50 || particles[i].x < -50 || particles[i].x > width+60) {
+                    particles.splice(i,1);
+                    i--;
+                }
+            }
+            if(transitionAlpha > 0) transitionAlpha -= 0.03;
+        }
+        
+        // ---------------- DRAW EVERYTHING (Dark neon style) ----------------
+        function drawBackground() {
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, '#0A0E18');
+            grad.addColorStop(1, '#04070F');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+            // grid
+            ctx.strokeStyle = "#1F3640";
+            ctx.lineWidth = 0.6;
+            for(let i=0; i<width; i+=45){
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, height);
+                ctx.stroke();
+            }
+            for(let i=0; i<height; i+=45){
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(width, i);
+                ctx.stroke();
+            }
+        }
+        
+        function drawTargets() {
+            for(let t of targets) {
+                const pulse = (Date.now() * 0.008) % (Math.PI*2);
+                const glowSize = t.radius + Math.sin(pulse)*3;
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = "#ff5e6e";
+                // outer ring
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.radius+2, 0, Math.PI*2);
+                ctx.fillStyle = "#ff2a4d33";
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.radius, 0, Math.PI*2);
+                const grad = ctx.createRadialGradient(t.x-5, t.y-5, 3, t.x, t.y, t.radius);
+                grad.addColorStop(0, "#FF6A6A");
+                grad.addColorStop(1, "#D62C4A");
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.radius-4, 0, Math.PI*2);
+                ctx.fillStyle = "#FFF5BB";
+                ctx.fill();
+                ctx.fillStyle = "#00000099";
+                ctx.font = `bold ${Math.floor(t.radius*0.8)}px monospace`;
+                ctx.shadowBlur = 0;
+                ctx.fillText("⚡", t.x-10, t.y+7);
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        function drawParticles() {
+            for(let p of particles) {
+                ctx.globalAlpha = Math.min(p.life, 0.9);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size*0.8, 0, Math.PI*2);
+                ctx.fillStyle = p.color || "#f0aa66";
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+        
+        function drawHUDandMessages() {
+            if(!gameActive && timeLeft <= 0) {
+                ctx.font = "800 38px 'Courier New', monospace";
+                ctx.fillStyle = "#FFD9C0";
+                ctx.shadowBlur = 0;
+                ctx.textAlign = "center";
+                ctx.fillText("⌛ TIME'S UP", width/2, height/2 - 40);
+                ctx.font = "18px monospace";
+                ctx.fillStyle = "#A9D6D0";
+                ctx.fillText("press RESTART or NEXT LEVEL", width/2, height/2 + 35);
+                ctx.textAlign = "left";
+            } else if(!gameActive && timeLeft > 0) {
+                // not used
+            }
+            // level up transition overlay
+            if(transitionAlpha > 0) {
+                ctx.fillStyle = `rgba(100, 255, 210, ${transitionAlpha * 0.5})`;
+                ctx.fillRect(0, 0, width, height);
+                ctx.font = "bold 44monospace";
+                ctx.fillStyle = `rgba(255,255,210,${transitionAlpha})`;
+                ctx.shadowBlur = 8;
+                ctx.fillText(`★ LEVEL ${currentLevel} ★`, width/2-130, height/2);
+                ctx.shadowBlur = 0;
+            }
+            
+            // accuracy ring?
+            let accuracy = totalClicks === 0 ? 0 : Math.floor((hits / totalClicks) * 100);
+            ctx.font = "bold 14px monospace";
+            ctx.fillStyle = "#78D6C0";
+            ctx.fillText(`HITS: ${hits} / ${totalClicks}`, 20, 40);
+        }
+        
+        // Game loop animation
+        function animate() {
+            updateParticles();
+            drawBackground();
+            drawTargets();
+            drawParticles();
+            drawHUDandMessages();
+            requestAnimationFrame(animate);
+        }
+        
+        // dynamic spawning update when level changes
+        function reinitializeSpawner() {
+            if(spawnInterval) clearInterval(spawnInterval);
+            startSpawnLoop();
+        }
+        
+        // restart and level up handlers
+        document.getElementById('resetGameBtn').addEventListener('click', () => {
+            if(gameTimerInterval) clearInterval(gameTimerInterval);
+            fullRestart();
+            reinitializeSpawner();
+        });
+        
+        document.getElementById('nextLevelBtn').addEventListener('click', () => {
+            if(!gameActive) {
+                fullRestart();
+                return;
+            }
+            nextLevel();
+            reinitializeSpawner();
+            // also clear current targets to make fresh
+            targets = [];
+            spawnRandomTarget();
+            updateUI();
+        });
+        
+        // canvas click/touch events
+        canvas.addEventListener('click', handleCanvasClick);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY, touches: e.touches };
+            handleCanvasClick(fakeEvent);
+        });
+        
+        // start game
+        function init() {
+            fullRestart();
+            startSpawnLoop();
+            animate();
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>
